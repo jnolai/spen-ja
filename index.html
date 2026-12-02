@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPEN-JA Wallet by JnolAi</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0f172a">
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col items-center justify-start p-3 select-none">
+
+    <!-- Container Utama -->
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+        
+        <!-- Header -->
+        <div class="p-4 bg-gradient-to-r from-blue-900 to-indigo-900 flex justify-between items-center border-b border-slate-800">
+            <div>
+                <h1 class="text-base font-bold tracking-wide flex items-center gap-2">
+                    <i class="fa-solid fa-wallet text-amber-400"></i> SPEN-JA Wallet
+                </h1>
+                <p class="text-[10px] text-slate-300">Storan Peranti & Offline (JnolAi)</p>
+            </div>
+            <button onclick="togglePrivacy()" class="text-xs bg-slate-800/80 hover:bg-slate-700 px-3 py-1.5 rounded-full border border-slate-700 transition flex items-center gap-1.5">
+                <i id="eyeIcon" class="fa-solid fa-eye-slash"></i> <span id="privacyText">Sembunyi</span>
+            </button>
+        </div>
+
+        <!-- Bahagian Baki Keseluruhan -->
+        <div class="p-4 bg-slate-900/50 border-b border-slate-800 text-center">
+            <span class="text-[10px] text-slate-400 uppercase tracking-widest">Baki Dompet Keseluruhan</span>
+            <div id="totalBalanceDisplay" class="text-3xl font-extrabold text-emerald-400 mt-1">RM 0.00</div>
+        </div>
+
+        <!-- Senarai Kad (Pilihan Kad) -->
+        <div class="p-3 border-b border-slate-800">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-[10px] font-semibold text-slate-400 uppercase">Pilih Kad / Akaun</span>
+                <span id="activeCardLabel" class="text-[10px] text-blue-400 font-medium">Semua Kad</span>
+            </div>
+            <div id="cardListContainer" class="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+                <!-- Dijana Dinamik -->
+            </div>
+        </div>
+
+        <!-- Tindakan Pantas -->
+        <div class="p-3 bg-slate-900 flex gap-2 border-b border-slate-800">
+            <button onclick="openTransactionModal()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-medium py-2 px-3 rounded-xl text-xs transition shadow-lg shadow-blue-600/20 flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-plus-circle"></i> Rekod Perbelanjaan
+            </button>
+            <button onclick="exportData()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-2 rounded-xl text-xs transition" title="Backup Data">
+                <i class="fa-solid fa-download"></i>
+            </button>
+            <button onclick="triggerImport()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-2 rounded-xl text-xs transition" title="Restore Data">
+                <i class="fa-solid fa-upload"></i>
+            </button>
+            <input type="file" id="importFile" class="hidden" accept=".json" onchange="importData(event)">
+        </div>
+
+        <!-- Senarai Transaksi Terkini -->
+        <div class="p-3 flex-1 flex flex-col">
+            <div class="flex justify-between items-center mb-2">
+                <h2 class="text-xs font-bold text-slate-300">Transaksi Pada Peranti</h2>
+                <button onclick="clearAllData()" class="text-[10px] text-rose-400 hover:underline">Padam Semua</button>
+            </div>
+            <div id="transactionList" class="space-y-2 overflow-y-auto max-h-56 pr-1">
+                <!-- Dijana Dinamik -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Transaksi -->
+    <div id="txModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-3xl p-5 space-y-3 shadow-2xl">
+            <h3 class="text-sm font-bold text-slate-200">Tambah Rekod Baru</h3>
+            <div>
+                <label class="text-[10px] text-slate-400">Jenis</label>
+                <select id="txType" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-xl p-2 text-xs text-slate-200">
+                    <option value="expense">Perbelanjaan (-)</option>
+                    <option value="income">Pendapatan (+)</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-[10px] text-slate-400">Pilih Kad</label>
+                <select id="txCard" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-xl p-2 text-xs text-slate-200">
+                    <!-- Senarai Kad -->
+                </select>
+            </div>
+            <div>
+                <label class="text-[10px] text-slate-400">Jumlah (RM)</label>
+                <input type="number" id="txAmount" step="0.01" placeholder="0.00" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-xl p-2 text-xs text-slate-200">
+            </div>
+            <div>
+                <label class="text-[10px] text-slate-400">Keterangan</label>
+                <input type="text" id="txDesc" placeholder="Contoh: Makan Tengah Hari" class="w-full mt-1 bg-slate-800 border border-slate-700 rounded-xl p-2 text-xs text-slate-200">
+            </div>
+            <div class="flex gap-2 pt-1">
+                <button onclick="closeTransactionModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 py-2 rounded-xl text-xs">Batal</button>
+                <button onclick="saveTransaction()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-medium py-2 rounded-xl text-xs">Simpan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Skrip Aplikasi -->
+    <script>
+        let appData = JSON.parse(localStorage.getItem('spenja_local_wallet')) || {
+            cards: [
+                { id: 'c1', name: 'Public Bank Debit', balance: 1450.00, color: 'from-blue-600 to-indigo-700' },
+                { id: 'c2', name: 'Shopee Pay / SPay', balance: 120.50, color: 'from-orange-600 to-amber-700' },
+                { id: 'c3', name: 'Cash / Tunai', balance: 350.00, color: 'from-emerald-600 to-teal-700' }
+            ],
+            transactions: [],
+            isPrivacyMode: false,
+            selectedCardId: 'all'
+        };
+
+        function saveData() {
+            localStorage.setItem('spenja_local_wallet', JSON.stringify(appData));
+            renderApp();
+        }
+
+        function togglePrivacy() {
+            appData.isPrivacyMode = !appData.isPrivacyMode;
+            saveData();
+        }
+
+        function renderApp() {
+            const eyeIcon = document.getElementById('eyeIcon');
+            const privacyText = document.getElementById('privacyText');
+            if (appData.isPrivacyMode) {
+                eyeIcon.className = "fa-solid fa-eye";
+                privacyText.innerText = "Papar";
+            } else {
+                eyeIcon.className = "fa-solid fa-eye-slash";
+                privacyText.innerText = "Sembunyi";
+            }
+
+            let total = appData.cards.reduce((sum, card) => sum + card.balance, 0);
+            document.getElementById('totalBalanceDisplay').innerText = appData.isPrivacyMode ? "RM ••••••" : `RM ${total.toFixed(2)}`;
+
+            const cardContainer = document.getElementById('cardListContainer');
+            cardContainer.innerHTML = `
+                <div onclick="selectCard('all')" class="cursor-pointer min-w-[90px] p-2.5 rounded-xl border ${appData.selectedCardId === 'all' ? 'border-blue-500 bg-blue-950/40' : 'border-slate-800 bg-slate-900'} transition flex flex-col justify-between">
+                    <span class="text-[10px] text-slate-400">Semua</span>
+                    <span class="text-[11px] font-bold mt-1">Semua Kad</span>
+                </div>
+            `;
+            
+            appData.cards.forEach(card => {
+                let isSelected = appData.selectedCardId === card.id;
+                cardContainer.innerHTML += `
+                    <div onclick="selectCard('${card.id}')" class="cursor-pointer min-w-[120px] p-2.5 rounded-xl bg-gradient-to-br ${card.color} border ${isSelected ? 'border-white ring-2 ring-blue-500' : 'border-transparent'} shadow-md flex flex-col justify-between">
+                        <span class="text-[9px] text-white/80 font-medium truncate">${card.name}</span>
+                        <span class="text-[11px] font-bold text-white mt-1">${appData.isPrivacyMode ? "RM •••" : `RM ${card.balance.toFixed(2)}`}</span>
+                    </div>
+                `;
+            });
+
+            const txCardSelect = document.getElementById('txCard');
+            txCardSelect.innerHTML = appData.cards.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+
+            const txList = document.getElementById('transactionList');
+            let filteredTx = appData.selectedCardId === 'all' 
+                ? appData.transactions 
+                : appData.transactions.filter(t => t.cardId === appData.selectedCardId);
+
+            if (filteredTx.length === 0) {
+                txList.innerHTML = `<div class="text-center py-6 text-[11px] text-slate-500">Tiada rekod tersimpan pada peranti ini.</div>`;
+                return;
+            }
+
+            txList.innerHTML = filteredTx.slice().reverse().map(tx => {
+                let cardObj = appData.cards.find(c => c.id === tx.cardId);
+                let cardName = cardObj ? cardObj.name : 'Dompet';
+                let isIncome = tx.type === 'income';
+                return `
+                    <div class="bg-slate-900/80 border border-slate-800/80 p-2.5 rounded-xl flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-7 h-7 rounded-lg ${isIncome ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'} flex items-center justify-center text-xs font-bold">
+                                <i class="fa-solid ${isIncome ? 'fa-arrow-down' : 'fa-arrow-up'}"></i>
+                            </div>
+                            <div>
+                                <p class="text-[11px] font-semibold text-slate-200">${tx.desc}</p>
+                                <p class="text-[9px] text-slate-400">${cardName} • ${tx.date}</p>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-bold ${isIncome ? 'text-emerald-400' : 'text-rose-400'}">
+                            ${isIncome ? '+' : '-'}RM ${tx.amount.toFixed(2)}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectCard(id) {
+            appData.selectedCardId = id;
+            document.getElementById('activeCardLabel').innerText = id === 'all' ? 'Semua Kad' : appData.cards.find(c => c.id === id).name;
+            renderApp();
+        }
+
+        function openTransactionModal() {
+            document.getElementById('txModal').classList.remove('hidden');
+            document.getElementById('txModal').classList.add('flex');
+        }
+
+        function closeTransactionModal() {
+            document.getElementById('txModal').classList.remove('flex');
+            document.getElementById('txModal').classList.add('hidden');
+        }
+
+        function saveTransaction() {
+            let type = document.getElementById('txType').value;
+            let cardId = document.getElementById('txCard').value;
+            let amount = parseFloat(document.getElementById('txAmount').value);
+            let desc = document.getElementById('txDesc').value.trim();
+
+            if (!amount || amount <= 0 || !desc) {
+                alert('Sila masukkan jumlah dan keterangan yang sah.');
+                return;
+            }
+
+            let card = appData.cards.find(c => c.id === cardId);
+            if (card) {
+                if (type === 'income') {
+                    card.balance += amount;
+                } else {
+                    card.balance -= amount;
+                }
+            }
+
+            appData.transactions.push({
+                id: Date.now(),
+                cardId,
+                type,
+                amount,
+                desc,
+                date: new Date().toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+            });
+
+            document.getElementById('txAmount').value = '';
+            document.getElementById('txDesc').value = '';
+            closeTransactionModal();
+            saveData();
+        }
+
+        function exportData() {
+            let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData));
+            let dlAnchor = document.createElement('a');
+            dlAnchor.setAttribute("href", dataStr);
+            dlAnchor.setAttribute("download", `spenja_backup_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(dlAnchor);
+            dlAnchor.click();
+            dlAnchor.remove();
+        }
+
+        function triggerImport() {
+            document.getElementById('importFile').click();
+        }
+
+        function importData(event) {
+            let file = event.target.files[0];
+            if (!file) return;
+            let reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    appData = JSON.parse(e.target.result);
+                    saveData();
+                    alert('Data berjaya dipulihkan dari peranti!');
+                } catch(err) {
+                    alert('Fail sandaran tidak sah.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function clearAllData() {
+            if (confirm('Padam semua rekod pada peranti ini?')) {
+                localStorage.removeItem('spenja_local_wallet');
+                location.reload();
+            }
+        }
+
+        // Pendaftaran Service Worker untuk Offline
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+
+        renderApp();
+    </script>
+</body>
+</html>
